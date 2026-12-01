@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import logging
 import math
 from pathlib import Path
 import io
@@ -67,7 +68,9 @@ def add_contig_metrics(rows, contig_summary_json, contig_stats_json, contigs_fas
                 continue
             lineage = assignments.setdefault((name, count_type), {})
             if level in lineage and lineage[level] != tax_id:
-                raise ValueError("Conflicting contig assignments for {} in {}".format(name, count_type))
+                logging.warning("Conflicting contig assignments for %s in %s at level %s: "
+                                "replacing %s with %s (last entry takes precedence)",
+                                name, count_type, level, lineage[level], tax_id)
             lineage[level] = tax_id
 
     for (name, count_type), lineage in assignments.items():
@@ -96,7 +99,7 @@ CATEGORIES = ((12884, "viroids"), (2, "bacteria"), (2157, "archaea"),
               (2759, "eukaryota"), (10239, "viruses"))
 
 
-def taxonkit_annotations(wanted, taxonomy_files, taxonomy_date, taxonkit, threads):
+def taxonkit_annotations(wanted, taxonomy_files, taxonomy_date, taxonkit, threads, include_rank_names=False):
     """Query report IDs with TaxonKit."""
     def run(arguments, input_text=None):
         result = subprocess.run([taxonkit] + arguments, input=input_text,
@@ -149,16 +152,26 @@ def taxonkit_annotations(wanted, taxonomy_files, taxonomy_date, taxonkit, thread
                 }
             valid = {taxid for taxid, entry in annotations.items() if entry["status"] == "current"}
             if valid:
-                output = run(["reformat2"] + base + ["-I", "1", "-t", "-f", LINEAGE_FORMAT.replace(";", RANK_SEPARATOR)],
+                rank_format = LINEAGE_FORMAT + (";{kingdom}" if include_rank_names else "")
+                output = run(["reformat2"] + base + ["-I", "1", "-t", "-f", rank_format.replace(";", RANK_SEPARATOR)],
                              "\n".join(str(taxid) for taxid in sorted(valid)) + "\n")
                 for fields in csv.reader(io.StringIO(output), delimiter="\t", quoting=csv.QUOTE_NONE):
                     taxid, lineage, lineage_ids = fields
                     names, rank_ids = lineage.split(RANK_SEPARATOR), lineage_ids.split(RANK_SEPARATOR)
+                    expected = 8 if include_rank_names else 7
+                    if len(names) != expected or len(rank_ids) != expected:
+                        raise ValueError("Unexpected TaxonKit rank output for tax ID {}".format(taxid))
                     taxid = int(taxid)
                     genus = rank_ids[5]
                     annotations[taxid]["genus_tax_id"] = int(genus) if genus else None
                     annotations[taxid]["lineage_7rank"] = ";".join(
-                        name.replace("\\", "\\\\").replace(";", "\\;") for name in names)
+                        name.replace("\\", "\\\\").replace(";", "\\;") for name in names[:7])
+                    if include_rank_names:
+                        # Keep the legacy column name while matching the taxon report's
+                        # top-rank fallback for the pinned modern taxonomy.
+                        annotations[taxid]["rank_names"] = dict(zip(
+                            ("superkingdom", "phylum", "class", "order", "family", "genus", "species", "kingdom"),
+                            names))
         result = {}
         for taxid, target in resolved.items():
             entry = dict(annotations[target])
