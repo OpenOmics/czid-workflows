@@ -164,6 +164,8 @@ def taxonkit_annotations(wanted, taxonomy_files, taxonomy_date, taxonkit, thread
                     taxid = int(taxid)
                     genus = rank_ids[5]
                     annotations[taxid]["genus_tax_id"] = int(genus) if genus else None
+                    species = rank_ids[6]
+                    annotations[taxid]["species_tax_id"] = int(species) if species else None
                     annotations[taxid]["lineage_7rank"] = ";".join(
                         name.replace("\\", "\\\\").replace(";", "\\;") for name in names[:7])
                     if include_rank_names:
@@ -199,13 +201,31 @@ def add_taxon_information(rows, taxonomy_files, taxonomy_date, taxonkit="taxonki
                 wanted.add(tax_id)
     metadata, annotations = taxonkit_annotations(wanted, taxonomy_files, taxonomy_date, taxonkit, threads)
 
+    # Match CZ ID's rank-specific GenBank common names, without loading all names.
+    common_name_ids = {
+        entry.get(rank + "_tax_id")
+        for entry in annotations.values()
+        for rank in ("species", "genus")
+        if entry.get("status") in ("current", "merged")
+    } - {None}
+    common_names = {}
+    if common_name_ids:
+        with open(taxonomy_files["names.dmp"]) as source:
+            for line in source:
+                if not line.strip():
+                    continue
+                fields = [field.strip() for field in line.split("|")]
+                if fields[3] == "genbank common name" and int(fields[0]) in common_name_ids:
+                    common_names[int(fields[0])] = fields[1]
+    metadata["common_name_source"] = "names.dmp: genbank common name at the report row's rank"
+
     audit = {}
     for key, row in rows.items():
         tax_id = row["tax_id"]
         rank = "species" if row["tax_level"] == 1 else "genus"
         entry = annotations.get(tax_id, {})
         valid = entry.get("status") in ("current", "merged")
-        row["common_name"] = ""
+        row["common_name"] = common_names.get(entry.get(rank + "_tax_id"), "") if valid else ""
         row["is_phage"] = ""
         row["known_pathogen"] = ""
         row["lineage_7rank"] = (entry.get("lineage_7rank") or "") if valid else ""
@@ -273,6 +293,7 @@ def add_species_membership(rows):
             genus_id = -1900000000 - tax_id
             genus = dict(species, tax_id=genus_id, tax_level=2, genus_tax_id=genus_id)
             genus["lineage_7rank"] = ""
+            genus["common_name"] = ""
             genus["name"] = "Ad hoc bucket for {}".format(species.get("name", str(tax_id)).lower())
             rows[(2, genus_id)] = genus
             species["genus_tax_id"] = genus_id
