@@ -380,11 +380,26 @@ def write_report(counts_json, output_csv, contig_summary_json=None, contig_stats
     if taxonomy_files:
         write_taxonomy_audit(rows, output_csv, metadata, audit)
 
+    def abundance_key(row):
+        """Return a sorting key for nt_rpm or nt_bpm, with missing values last"""
+        value = row.get("nt_" + normalization_metric)
+        return (value is None, -value if value is not None else 0)
+
+    def report_sort_key(row):
+        genus_id = row["genus_tax_id"]
+        genus_row = rows[(2, genus_id)]
+        return (
+            abundance_key(genus_row),  # Rank groups by decreasing genus abundance
+            genus_id,                  # Keep equally abundant genus groups separate
+            -row["tax_level"],         # Place the genus row before its species
+            abundance_key(row),        # Rank species within their genus by decreasing abundance
+            row["tax_id"],             # Break remaining ties
+        )
+
     with open(output_csv, "w", newline="") as destination:
         writer = csv.DictWriter(destination, fieldnames=columns)
         writer.writeheader()
-        # Genus followed by its species; score-based platform sorting needs enrichment.
-        for row in sorted(rows.values(), key=lambda r: (r["genus_tax_id"], -r["tax_level"], r["tax_id"])):
+        for row in sorted(rows.values(), key=report_sort_key):
             writer.writerow(row)
 
 
