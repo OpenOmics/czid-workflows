@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import logging
 import math
 from pathlib import Path
 import io
@@ -67,7 +68,9 @@ def add_contig_metrics(rows, contig_summary_json, contig_stats_json, contigs_fas
                 continue
             lineage = assignments.setdefault((name, count_type), {})
             if level in lineage and lineage[level] != tax_id:
-                raise ValueError("Conflicting contig assignments for {} in {}".format(name, count_type))
+                logging.warning("Conflicting contig assignments for %s in %s at level %s: "
+                                "replacing %s with %s (last entry takes precedence)",
+                                name, count_type, level, lineage[level], tax_id)
             lineage[level] = tax_id
 
     for (name, count_type), lineage in assignments.items():
@@ -96,7 +99,7 @@ CATEGORIES = ((12884, "viroids"), (2, "bacteria"), (2157, "archaea"),
               (2759, "eukaryota"), (10239, "viruses"))
 
 
-def taxonkit_annotations(wanted, taxonomy_files, taxonomy_date, taxonkit, threads):
+def taxonkit_annotations(wanted, taxonomy_files, taxonomy_date, taxonkit, threads, include_rank_names=False):
     """Query report IDs with TaxonKit."""
     def run(arguments, input_text=None):
         result = subprocess.run([taxonkit] + arguments, input=input_text,
@@ -149,16 +152,28 @@ def taxonkit_annotations(wanted, taxonomy_files, taxonomy_date, taxonkit, thread
                 }
             valid = {taxid for taxid, entry in annotations.items() if entry["status"] == "current"}
             if valid:
-                output = run(["reformat2"] + base + ["-I", "1", "-t", "-f", LINEAGE_FORMAT.replace(";", RANK_SEPARATOR)],
+                rank_format = LINEAGE_FORMAT + (";{kingdom}" if include_rank_names else "")
+                output = run(["reformat2"] + base + ["-I", "1", "-t", "-f", rank_format.replace(";", RANK_SEPARATOR)],
                              "\n".join(str(taxid) for taxid in sorted(valid)) + "\n")
                 for fields in csv.reader(io.StringIO(output), delimiter="\t", quoting=csv.QUOTE_NONE):
                     taxid, lineage, lineage_ids = fields
                     names, rank_ids = lineage.split(RANK_SEPARATOR), lineage_ids.split(RANK_SEPARATOR)
+                    expected = 8 if include_rank_names else 7
+                    if len(names) != expected or len(rank_ids) != expected:
+                        raise ValueError("Unexpected TaxonKit rank output for tax ID {}".format(taxid))
                     taxid = int(taxid)
                     genus = rank_ids[5]
                     annotations[taxid]["genus_tax_id"] = int(genus) if genus else None
+                    species = rank_ids[6]
+                    annotations[taxid]["species_tax_id"] = int(species) if species else None
                     annotations[taxid]["lineage_7rank"] = ";".join(
-                        name.replace("\\", "\\\\").replace(";", "\\;") for name in names)
+                        name.replace("\\", "\\\\").replace(";", "\\;") for name in names[:7])
+                    if include_rank_names:
+                        # Keep the legacy column name while matching the taxon report's
+                        # top-rank fallback for the pinned modern taxonomy.
+                        annotations[taxid]["rank_names"] = dict(zip(
+                            ("superkingdom", "phylum", "class", "order", "family", "genus", "species", "kingdom"),
+                            names))
         result = {}
         for taxid, target in resolved.items():
             entry = dict(annotations[target])
@@ -186,13 +201,31 @@ def add_taxon_information(rows, taxonomy_files, taxonomy_date, taxonkit="taxonki
                 wanted.add(tax_id)
     metadata, annotations = taxonkit_annotations(wanted, taxonomy_files, taxonomy_date, taxonkit, threads)
 
+    # Match CZ ID's rank-specific GenBank common names, without loading all names.
+    common_name_ids = {
+        entry.get(rank + "_tax_id")
+        for entry in annotations.values()
+        for rank in ("species", "genus")
+        if entry.get("status") in ("current", "merged")
+    } - {None}
+    common_names = {}
+    if common_name_ids:
+        with open(taxonomy_files["names.dmp"]) as source:
+            for line in source:
+                if not line.strip():
+                    continue
+                fields = [field.strip() for field in line.split("|")]
+                if fields[3] == "genbank common name" and int(fields[0]) in common_name_ids:
+                    common_names[int(fields[0])] = fields[1]
+    metadata["common_name_source"] = "names.dmp: genbank common name at the report row's rank"
+
     audit = {}
     for key, row in rows.items():
         tax_id = row["tax_id"]
         rank = "species" if row["tax_level"] == 1 else "genus"
         entry = annotations.get(tax_id, {})
         valid = entry.get("status") in ("current", "merged")
-        row["common_name"] = ""
+        row["common_name"] = common_names.get(entry.get(rank + "_tax_id"), "") if valid else ""
         row["is_phage"] = ""
         row["known_pathogen"] = ""
         row["lineage_7rank"] = (entry.get("lineage_7rank") or "") if valid else ""
@@ -260,6 +293,7 @@ def add_species_membership(rows):
             genus_id = -1900000000 - tax_id
             genus = dict(species, tax_id=genus_id, tax_level=2, genus_tax_id=genus_id)
             genus["lineage_7rank"] = ""
+            genus["common_name"] = ""
             genus["name"] = "Ad hoc bucket for {}".format(species.get("name", str(tax_id)).lower())
             rows[(2, genus_id)] = genus
             species["genus_tax_id"] = genus_id

@@ -60,8 +60,9 @@ lineage_db: "/data/openomics/references/czid-workflows/ncbi-indexes-prod/2024-02
 taxon_blacklist: "/data/openomics/references/czid-workflows/ncbi-indexes-prod/2024-02-06/taxon_ignore_list.txt"
 deuterostome_db: "/data/openomics/references/czid-workflows/ncbi-indexes-prod/2024-02-06/deuterostome_taxids.txt"
 nt_info_db: "/data/openomics/references/czid-workflows/ncbi-indexes-prod/2024-02-06/nt_info.marisa"
-# Configurations for the long-read-mngs workflow report generation
+# Configurations for the long-read-mngs workflow report and contig summary generation
 report_script: /data/openomics/prod/czid-workflows/lib/reporting/long_read_report.py
+contig_report_script: /data/openomics/prod/czid-workflows/lib/reporting/contig_summary.py
 report_utils: /data/openomics/prod/czid-workflows/lib/reporting/mngs_report_utils.py
 report_taxonomy_nodes_dmp: /data/openomics/references/czid-workflows/taxonomy/2026-11-01/nodes.dmp
 report_taxonomy_names_dmp: /data/openomics/references/czid-workflows/taxonomy/2026-11-01/names.dmp
