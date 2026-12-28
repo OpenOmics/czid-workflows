@@ -182,10 +182,9 @@ def taxonkit_annotations(wanted, taxonomy_files, taxonomy_date, taxonkit, thread
                 entry["resolved_tax_id"] = target
             result[taxid] = entry
     metadata = {
-        "schema_version": 2, "annotation_method": "taxonkit",
-        "taxonomy_date": taxonomy_date, "taxonomy_date_source": "user-supplied snapshot label",
-        "taxonkit_version": version, "lineage_format": LINEAGE_FORMAT,
-        "lineage_escaping": "Backslash escapes literal backslash and semicolon in rank names",
+        "taxonomy_date": taxonomy_date,
+        "taxonomy_date_source": "NCBI taxonomy taxdmp archive",
+        "taxonkit_version": version,
     }
     return metadata, result
 
@@ -217,7 +216,6 @@ def add_taxon_information(rows, taxonomy_files, taxonomy_date, taxonkit="taxonki
                 fields = [field.strip() for field in line.split("|")]
                 if fields[3] == "genbank common name" and int(fields[0]) in common_name_ids:
                     common_names[int(fields[0])] = fields[1]
-    metadata["common_name_source"] = "names.dmp: genbank common name at the report row's rank"
 
     audit = {}
     for key, row in rows.items():
@@ -261,11 +259,8 @@ def add_taxon_information(rows, taxonomy_files, taxonomy_date, taxonkit="taxonki
     return metadata, audit
 
 
-def write_taxonomy_audit(rows, output_csv, metadata, audit):
+def write_taxonomy_audit(rows, output_csv, audit):
     """Publish annotation provenance without altering the platform-style columns."""
-    with open(str(output_csv) + ".taxonomy.json", "w") as target:
-        json.dump(metadata, target, indent=2, sort_keys=True)
-        target.write("\n")
     fields = ["tax_id", "tax_level", "pipeline_genus_tax_id", "report_genus_tax_id",
               "resolved_tax_id", "status", "current_rank", "current_genus_tax_id",
               "rank_changed", "genus_changed"]
@@ -348,7 +343,7 @@ def normalization_denominator(technology, total_count, before_subsampling, after
 def write_report(counts_json, output_csv, contig_summary_json=None, contig_stats_json=None, contigs_fasta=None,
                  taxonomy_files=None, taxonomy_date=None, technology="short-read", contig_base_counts_json=None,
                  total_count=None, before_subsampling=None, after_subsampling=None, ercc_counts=None,
-                 taxonkit="taxonkit", taxonkit_threads=4):
+                 taxonkit="taxonkit", taxonkit_threads=4, ncbi_index_date=None):
     """
     Pivot NT/NR species and genus records.
 
@@ -412,7 +407,7 @@ def write_report(counts_json, output_csv, contig_summary_json=None, contig_stats
         metadata, audit = add_taxon_information(rows, taxonomy_files, taxonomy_date, taxonkit, taxonkit_threads)
     add_species_membership(rows)
     if taxonomy_files:
-        write_taxonomy_audit(rows, output_csv, metadata, audit)
+        write_taxonomy_audit(rows, output_csv, audit)
 
     def abundance_key(row):
         """Return a sorting key for nt_rpm or nt_bpm, with missing values last"""
@@ -436,6 +431,14 @@ def write_report(counts_json, output_csv, contig_summary_json=None, contig_stats
         for row in sorted(rows.values(), key=report_sort_key):
             writer.writerow(row)
 
+    if taxonomy_files:
+        metadata["technology"] = technology
+        if ncbi_index_date is not None:
+            metadata["ncbi_index_date"] = ncbi_index_date
+        with Path(output_csv).with_name("report_metadata.json").open("w") as target:
+            json.dump(metadata, target, indent=2, sort_keys=True)
+            target.write("\n")
+
 
 def main(technology):
     parser = argparse.ArgumentParser(description="Generate a CZ ID {} CSV report".format(technology))
@@ -456,6 +459,7 @@ def main(technology):
     parser.add_argument("--taxonkit", default="taxonkit", help="TaxonKit executable")
     parser.add_argument("--taxonkit-threads", type=int, default=4)
     parser.add_argument("--taxonomy-date", help="Declared annotation snapshot YYYY-MM-DD")
+    parser.add_argument("--ncbi-index-date", help="NT/NR reference index snapshot YYYY-MM-DD")
     args = parser.parse_args()
     taxonomy_files = {name + ".dmp": getattr(args, "taxonomy_" + name)
                       for name in ("nodes", "names", "merged", "delnodes")}
@@ -469,6 +473,7 @@ def main(technology):
         contigs_fasta=args.contigs_fasta,
         taxonomy_files=taxonomy_files,
         taxonomy_date=args.taxonomy_date,
+        ncbi_index_date=args.ncbi_index_date,
         technology=technology,
         contig_base_counts_json=getattr(args, "contig_base_counts", None),
         total_count=args.total_count,

@@ -490,6 +490,7 @@ task GenerateShortReadReport {
     File report_taxonomy_names_dmp
     File report_taxonomy_merged_dmp
     File report_taxonomy_delnodes_dmp
+    String ncbi_index_date
     String report_taxonomy_date
   }
   command<<<
@@ -511,6 +512,7 @@ task GenerateShortReadReport {
     --taxonomy-names '~{report_taxonomy_names_dmp}' \
     --taxonomy-merged '~{report_taxonomy_merged_dmp}' \
     --taxonomy-delnodes '~{report_taxonomy_delnodes_dmp}' \
+    --ncbi-index-date '~{ncbi_index_date}' \
     --taxonomy-date '~{report_taxonomy_date}'
   python3 reporting/contig_summary.py contig_summary.csv \
     --technology short-read \
@@ -528,10 +530,9 @@ task GenerateShortReadReport {
   output {
     File contig_summary_csv = "contig_summary.csv"
     File contig_taxonomy_resolution_csv = "contig_summary.csv.taxonomy.csv"
-    File contig_taxonomy_metadata_json = "contig_summary.csv.taxonomy.json"
     File report_csv = "short_read_report.csv"
     File taxonomy_resolution_csv = "short_read_report.csv.taxonomy.csv"
-    File taxonomy_metadata_json = "short_read_report.csv.taxonomy.json"
+    File report_metadata_json = "report_metadata.json"
   }
   runtime {
     docker: docker_image_id
@@ -580,6 +581,7 @@ workflow czid_postprocess {
     File report_taxonomy_names_dmp
     File report_taxonomy_merged_dmp
     File report_taxonomy_delnodes_dmp
+    String ncbi_index_date
     String report_taxonomy_date
   }
 
@@ -782,6 +784,7 @@ workflow czid_postprocess {
       report_taxonomy_delnodes_dmp = report_taxonomy_delnodes_dmp,
       nt_top_m8 = BlastContigs_refined_gsnap_out.assembly_gsnap_blast_top_m8,
       nr_top_m8 = BlastContigs_refined_rapsearch2_out.assembly_rapsearch2_blast_top_m8,
+      ncbi_index_date = ncbi_index_date,
       report_taxonomy_date = report_taxonomy_date
   }
 
@@ -840,9 +843,8 @@ workflow czid_postprocess {
     File? refined_taxid_locator_out_count = GenerateTaxidLocator.output_read_count
     File contig_summary_csv = GenerateShortReadReport.contig_summary_csv
     File contig_taxonomy_resolution_csv = GenerateShortReadReport.contig_taxonomy_resolution_csv
-    File contig_taxonomy_metadata_json = GenerateShortReadReport.contig_taxonomy_metadata_json
     File short_read_report_csv = GenerateShortReadReport.report_csv
     File short_read_taxonomy_resolution_csv = GenerateShortReadReport.taxonomy_resolution_csv
-    File short_read_taxonomy_metadata_json = GenerateShortReadReport.taxonomy_metadata_json
+    File report_metadata_json = GenerateShortReadReport.report_metadata_json
   }
 }

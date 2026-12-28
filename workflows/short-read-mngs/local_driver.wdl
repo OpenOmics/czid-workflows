@@ -26,6 +26,7 @@ workflow czid_short_read_mngs {
         File report_taxonomy_names_dmp
         File report_taxonomy_merged_dmp
         File report_taxonomy_delnodes_dmp
+        String ncbi_index_date
         String report_taxonomy_date
     }
     call stage1.czid_host_filter as host_filter {
@@ -77,6 +78,7 @@ workflow czid_short_read_mngs {
         report_taxonomy_names_dmp = report_taxonomy_names_dmp,
         report_taxonomy_merged_dmp = report_taxonomy_merged_dmp,
         report_taxonomy_delnodes_dmp = report_taxonomy_delnodes_dmp,
+        ncbi_index_date = ncbi_index_date,
         report_taxonomy_date = report_taxonomy_date
     }
     call stage4.czid_experimental as experimental {

@@ -68,4 +68,5 @@ report_taxonomy_nodes_dmp: /data/openomics/references/czid-workflows/taxonomy/20
 report_taxonomy_names_dmp: /data/openomics/references/czid-workflows/taxonomy/2026-11-01/names.dmp
 report_taxonomy_merged_dmp: /data/openomics/references/czid-workflows/taxonomy/2026-11-01/merged.dmp
 report_taxonomy_delnodes_dmp: /data/openomics/references/czid-workflows/taxonomy/2026-11-01/delnodes.dmp
+ncbi_index_date: "2024-02-06"
 report_taxonomy_date: "2026-11-01"

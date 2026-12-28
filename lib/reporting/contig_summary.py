@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 import tempfile
 
-from mngs_report_utils import LINEAGE_FORMAT, taxonkit_annotations
+from mngs_report_utils import taxonkit_annotations
 
 
 RANKS = ("species", "genus", "family", "order", "class", "phylum", "kingdom", "superkingdom")
@@ -111,25 +111,14 @@ def write_summary(output_csv, technology, contigs_fasta, contig_stats, contig_su
     wanted = set(names)
     taxids = assignments(contig_summary, wanted)
     hits = {"NT": m8_mapping(nt_m8, wanted), "NR": m8_mapping(nr_m8, wanted)}
-    metadata, annotations = taxonkit_annotations(
+    _, annotations = taxonkit_annotations(
         {taxid for taxid in taxids.values() if taxid > 0}, taxonomy_files,
         taxonomy_date, taxonkit, threads, include_rank_names=True)
-    metadata.update({
-        "schema_version": 1, "report_type": "contig_summary", "technology": technology,
-        "rank_name_format": LINEAGE_FORMAT + ";{kingdom}",
-        "superkingdom_name_source": "domain|acellular root|superkingdom",
-        "metric_compatibility": "czid-web@7dc9d0a1e0d46fc618abf2ff26e78d286c912761",
-        "alignment_selection": "last M8 row per contig, independently for NT and NR",
-        "contig_length_and_coverage_source": "underscore-delimited header fields 4 and 6",
-        "contig_count": len(names),
-    })
     # Literal rank-name cells use CSV quoting, unlike the escaped lineage string
-    metadata.pop("lineage_escaping", None)
     destination = Path(output_csv)
     with tempfile.TemporaryDirectory(prefix="contig-summary-", dir=destination.parent) as work:
         report = Path(work) / "report.csv"
         audit = Path(work) / "audit.csv"
-        provenance = Path(work) / "metadata.json"
         with report.open("w", newline="") as out, audit.open("w", newline="") as audit_out:
             writer = csv.DictWriter(out, fieldnames=columns(technology))
             auditor = csv.DictWriter(audit_out, fieldnames=AUDIT_FIELDS)
@@ -157,10 +146,8 @@ def write_summary(output_csv, technology, contigs_fasta, contig_stats, contig_su
                     auditor.writerow(dict(zip(AUDIT_FIELDS, (
                         name, db, taxid, annotation.get("resolved_tax_id"), status))))
                 writer.writerow(row)
-        provenance.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n")
         # No final artifacts are written until parsing and generation succeed.
         audit.replace(str(destination) + ".taxonomy.csv")
-        provenance.replace(str(destination) + ".taxonomy.json")
         report.replace(destination)
 
 
