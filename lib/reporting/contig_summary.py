@@ -52,7 +52,7 @@ def eligible_contigs(path, counts, minimum):
                 seen.add(name)
                 if counts.get(name, 0) >= minimum:
                     names.append(name)
-            elif line.strip() and not seen:
+            elif line.strip() and not line.startswith(";") and not seen:
                 raise ValueError("Sequence before FASTA header in {}".format(path))
     return names
 
