@@ -58,6 +58,7 @@ Required columns must contain a value for every sample. Optional columns may be 
 | `seq_fastq_R1` | Yes | Absolute FASTQ file path, or a path relative to `--fastq-dir` |
 | `seq_fastq_R2` | For paired-end Illumina | R2 FASTQ file path, using the same path rules as R1. Leave blank for single-end reads or ONT |
 | `host_genome` | No | Defaults to `human` when blank or omitted. Other options being added are `mosquito`, `bat`, and `macaca_fascicularis` |
+| `guppy_basecaller_setting` | No | Basecalling model used to generate the ONT FASTQ files. Defaults to `super` when blank or omitted. Accepts `fast`, `hac`, or `super`. Applies only to ONT samples. |
 
 
 Alternatively, if all fastq files are in a shared directory, `seq_fastq_R1` and `seq_fastq_R2` can use filenames relative to the shared FASTQ directory which is passed with `--fastq-dir`. See the 2nd example in next section:
