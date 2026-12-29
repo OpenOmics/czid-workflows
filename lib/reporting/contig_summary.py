@@ -147,7 +147,10 @@ def write_summary(output_csv, technology, contigs_fasta, contig_stats, contig_su
                         name, db, taxid, annotation.get("resolved_tax_id"), status))))
                 writer.writerow(row)
         # No final artifacts are written until parsing and generation succeed.
-        audit.replace(str(destination) + ".taxonomy.csv")
+        suffix = "_contig_summary.csv"
+        sample = destination.name[:-len(suffix)] if destination.name.endswith(suffix) else ""
+        prefix = sample + "_" if sample else ""
+        audit.replace(destination.with_name(prefix + "contig_taxonomy_audit.csv"))
         report.replace(destination)
 
 

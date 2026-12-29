@@ -1376,17 +1376,20 @@ task GenerateLongReadReport {
         File report_taxonomy_names_dmp
         File report_taxonomy_merged_dmp
         File report_taxonomy_delnodes_dmp
+        String sample_name = ""
         String ncbi_index_date
         String report_taxonomy_date
     }
+    String report_prefix = if sample_name == "" then "" else sample_name + "_"
     command <<<
         set -euxo pipefail
+        IFS= read -r prefix < "~{write_lines([report_prefix])}"
         mkdir -p reporting
         cp '~{report_script}' reporting/long_read_report.py
         cp '~{report_utils}' reporting/mngs_report_utils.py
         cp '~{contig_report_script}' reporting/contig_summary.py
         python3 reporting/long_read_report.py \
-            '~{refined_taxon_counts_json}' long_read_report.csv \
+            '~{refined_taxon_counts_json}' "./${prefix}taxon_report.csv" \
             --total-count '~{report_total_bases_count}' \
             --before-subsampling '~{report_before_subsampling_count}' \
             --after-subsampling '~{report_after_subsampling_count}' \
@@ -1400,7 +1403,7 @@ task GenerateLongReadReport {
             --taxonomy-delnodes '~{report_taxonomy_delnodes_dmp}' \
             --ncbi-index-date '~{ncbi_index_date}' \
             --taxonomy-date '~{report_taxonomy_date}'
-        python3 reporting/contig_summary.py contig_summary.csv \
+        python3 reporting/contig_summary.py "./${prefix}contig_summary.csv" \
             --technology long-read \
             --contigs-fasta '~{contigs_fasta}' \
             --contig-stats '~{contig_stats_json}' \
@@ -1415,11 +1418,11 @@ task GenerateLongReadReport {
             --taxonomy-date '~{report_taxonomy_date}'
     >>>
     output {
-        File contig_summary_csv = "contig_summary.csv"
-        File contig_taxonomy_resolution_csv = "contig_summary.csv.taxonomy.csv"
-        File report_csv = "long_read_report.csv"
-        File taxonomy_resolution_csv = "long_read_report.csv.taxonomy.csv"
-        File report_metadata_json = "report_metadata.json"
+        File contig_summary_csv = report_prefix + "contig_summary.csv"
+        File contig_taxonomy_audit_csv = report_prefix + "contig_taxonomy_audit.csv"
+        File taxon_report_csv = report_prefix + "taxon_report.csv"
+        File taxon_taxonomy_audit_csv = report_prefix + "taxon_taxonomy_audit.csv"
+        File report_metadata_json = report_prefix + "report_metadata.json"
     }
     runtime {
         docker: docker_image_id
@@ -1479,6 +1482,7 @@ workflow czid_long_read_mngs {
         File report_taxonomy_names_dmp
         File report_taxonomy_merged_dmp
         File report_taxonomy_delnodes_dmp
+        String sample_name = ""
         String ncbi_index_date
         String report_taxonomy_date
     }
@@ -1776,6 +1780,7 @@ workflow czid_long_read_mngs {
             report_taxonomy_delnodes_dmp = report_taxonomy_delnodes_dmp,
             nt_top_m8 = FindTopHitsNT.nt_top_m8,
             nr_top_m8 = FindTopHitsNR.nr_top_m8,
+            sample_name = sample_name,
             ncbi_index_date = ncbi_index_date,
             report_taxonomy_date = report_taxonomy_date
     }
@@ -1866,9 +1871,9 @@ workflow czid_long_read_mngs {
         File? coverage_viz_out_count = GenerateCoverageViz.output_read_count
         Array[File] coverage_viz = GenerateCoverageViz.coverage_viz
         File contig_summary_csv = GenerateLongReadReport.contig_summary_csv
-        File contig_taxonomy_resolution_csv = GenerateLongReadReport.contig_taxonomy_resolution_csv
-        File long_read_report_csv = GenerateLongReadReport.report_csv
-        File long_read_taxonomy_resolution_csv = GenerateLongReadReport.taxonomy_resolution_csv
+        File contig_taxonomy_audit_csv = GenerateLongReadReport.contig_taxonomy_audit_csv
+        File taxon_report_csv = GenerateLongReadReport.taxon_report_csv
+        File taxon_taxonomy_audit_csv = GenerateLongReadReport.taxon_taxonomy_audit_csv
         File report_metadata_json = GenerateLongReadReport.report_metadata_json
     }
 }

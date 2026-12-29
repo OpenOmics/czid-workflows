@@ -490,17 +490,20 @@ task GenerateShortReadReport {
     File report_taxonomy_names_dmp
     File report_taxonomy_merged_dmp
     File report_taxonomy_delnodes_dmp
+    String sample_name = ""
     String ncbi_index_date
     String report_taxonomy_date
   }
+  String report_prefix = if sample_name == "" then "" else sample_name + "_"
   command<<<
   set -euxo pipefail
+  IFS= read -r prefix < "~{write_lines([report_prefix])}"
   mkdir -p reporting
   cp '~{report_script}' reporting/short_read_report.py
   cp '~{report_utils}' reporting/mngs_report_utils.py
   cp '~{contig_report_script}' reporting/contig_summary.py
   python3 reporting/short_read_report.py \
-    '~{refined_taxon_counts_json}' short_read_report.csv \
+    '~{refined_taxon_counts_json}' "./${prefix}taxon_report.csv" \
     --total-count '~{report_total_reads_count}' \
     --before-subsampling '~{report_before_subsampling_count}' \
     --after-subsampling '~{report_after_subsampling_count}' \
@@ -514,7 +517,7 @@ task GenerateShortReadReport {
     --taxonomy-delnodes '~{report_taxonomy_delnodes_dmp}' \
     --ncbi-index-date '~{ncbi_index_date}' \
     --taxonomy-date '~{report_taxonomy_date}'
-  python3 reporting/contig_summary.py contig_summary.csv \
+  python3 reporting/contig_summary.py "./${prefix}contig_summary.csv" \
     --technology short-read \
     --contigs-fasta '~{contigs_fasta}' \
     --contig-stats '~{contig_stats_json}' \
@@ -528,11 +531,11 @@ task GenerateShortReadReport {
     --taxonomy-date '~{report_taxonomy_date}'
   >>>
   output {
-    File contig_summary_csv = "contig_summary.csv"
-    File contig_taxonomy_resolution_csv = "contig_summary.csv.taxonomy.csv"
-    File report_csv = "short_read_report.csv"
-    File taxonomy_resolution_csv = "short_read_report.csv.taxonomy.csv"
-    File report_metadata_json = "report_metadata.json"
+    File contig_summary_csv = report_prefix + "contig_summary.csv"
+    File contig_taxonomy_audit_csv = report_prefix + "contig_taxonomy_audit.csv"
+    File taxon_report_csv = report_prefix + "taxon_report.csv"
+    File taxon_taxonomy_audit_csv = report_prefix + "taxon_taxonomy_audit.csv"
+    File report_metadata_json = report_prefix + "report_metadata.json"
   }
   runtime {
     docker: docker_image_id
@@ -581,6 +584,7 @@ workflow czid_postprocess {
     File report_taxonomy_names_dmp
     File report_taxonomy_merged_dmp
     File report_taxonomy_delnodes_dmp
+    String sample_name = ""
     String ncbi_index_date
     String report_taxonomy_date
   }
@@ -784,6 +788,7 @@ workflow czid_postprocess {
       report_taxonomy_delnodes_dmp = report_taxonomy_delnodes_dmp,
       nt_top_m8 = BlastContigs_refined_gsnap_out.assembly_gsnap_blast_top_m8,
       nr_top_m8 = BlastContigs_refined_rapsearch2_out.assembly_rapsearch2_blast_top_m8,
+      sample_name = sample_name,
       ncbi_index_date = ncbi_index_date,
       report_taxonomy_date = report_taxonomy_date
   }
@@ -842,9 +847,9 @@ workflow czid_postprocess {
     File refined_taxid_locator_out_assembly_refined_taxid_locations_combined_json = GenerateTaxidLocator.assembly_refined_taxid_locations_combined_json
     File? refined_taxid_locator_out_count = GenerateTaxidLocator.output_read_count
     File contig_summary_csv = GenerateShortReadReport.contig_summary_csv
-    File contig_taxonomy_resolution_csv = GenerateShortReadReport.contig_taxonomy_resolution_csv
-    File short_read_report_csv = GenerateShortReadReport.report_csv
-    File short_read_taxonomy_resolution_csv = GenerateShortReadReport.taxonomy_resolution_csv
+    File contig_taxonomy_audit_csv = GenerateShortReadReport.contig_taxonomy_audit_csv
+    File taxon_report_csv = GenerateShortReadReport.taxon_report_csv
+    File taxon_taxonomy_audit_csv = GenerateShortReadReport.taxon_taxonomy_audit_csv
     File report_metadata_json = GenerateShortReadReport.report_metadata_json
   }
 }

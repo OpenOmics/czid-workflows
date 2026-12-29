@@ -259,12 +259,12 @@ def add_taxon_information(rows, taxonomy_files, taxonomy_date, taxonkit="taxonki
     return metadata, audit
 
 
-def write_taxonomy_audit(rows, output_csv, audit):
+def write_taxonomy_audit(rows, audit_csv, audit):
     """Publish annotation provenance without altering the platform-style columns."""
     fields = ["tax_id", "tax_level", "pipeline_genus_tax_id", "report_genus_tax_id",
               "resolved_tax_id", "status", "current_rank", "current_genus_tax_id",
               "rank_changed", "genus_changed"]
-    with open(str(output_csv) + ".taxonomy.csv", "w", newline="") as target:
+    with open(audit_csv, "w", newline="") as target:
         writer = csv.DictWriter(target, fieldnames=fields)
         writer.writeheader()
         for key in sorted(rows):
@@ -407,7 +407,11 @@ def write_report(counts_json, output_csv, contig_summary_json=None, contig_stats
         metadata, audit = add_taxon_information(rows, taxonomy_files, taxonomy_date, taxonkit, taxonkit_threads)
     add_species_membership(rows)
     if taxonomy_files:
-        write_taxonomy_audit(rows, output_csv, audit)
+        report_path = Path(output_csv)
+        suffix = "_taxon_report.csv"
+        sample = report_path.name[:-len(suffix)] if report_path.name.endswith(suffix) else ""
+        prefix = sample + "_" if sample else ""
+        write_taxonomy_audit(rows, report_path.with_name(prefix + "taxon_taxonomy_audit.csv"), audit)
 
     def abundance_key(row):
         """Return a sorting key for nt_rpm or nt_bpm, with missing values last"""
@@ -435,7 +439,7 @@ def write_report(counts_json, output_csv, contig_summary_json=None, contig_stats
         metadata["technology"] = technology
         if ncbi_index_date is not None:
             metadata["ncbi_index_date"] = ncbi_index_date
-        with Path(output_csv).with_name("report_metadata.json").open("w") as target:
+        with report_path.with_name(prefix + "report_metadata.json").open("w") as target:
             json.dump(metadata, target, indent=2, sort_keys=True)
             target.write("\n")
 

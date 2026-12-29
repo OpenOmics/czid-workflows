@@ -159,6 +159,7 @@ def build_command(row, output_dir):
     cmd = [
         "miniwdl", "run", workflow,
         f"docker_image_id=czid-{workflow_name}",
+        f"sample_name={sample_name}",
         *inputs,
         "-i", cfg,
         "--cfg", MINIWDL_CFG,
