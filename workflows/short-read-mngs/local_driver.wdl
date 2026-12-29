@@ -21,10 +21,13 @@ workflow czid_short_read_mngs {
         String s3_wd_uri = ""
         File report_script
         File report_utils
+        File contig_report_script
         File report_taxonomy_nodes_dmp
         File report_taxonomy_names_dmp
         File report_taxonomy_merged_dmp
         File report_taxonomy_delnodes_dmp
+        String sample_name = ""
+        String ncbi_index_date
         String report_taxonomy_date
     }
     call stage1.czid_host_filter as host_filter {
@@ -67,6 +70,7 @@ workflow czid_short_read_mngs {
         s3_wd_uri = s3_wd_uri,
         report_script = report_script,
         report_utils = report_utils,
+        contig_report_script = contig_report_script,
         report_total_reads_count = host_filter.input_read_count,
         report_before_subsampling_count = select_first([host_filter.hisat2_human_filtered_out_count, host_filter.hisat2_host_filtered_out_count]),
         report_after_subsampling_count = host_filter.subsampled_out_count,
@@ -75,6 +79,8 @@ workflow czid_short_read_mngs {
         report_taxonomy_names_dmp = report_taxonomy_names_dmp,
         report_taxonomy_merged_dmp = report_taxonomy_merged_dmp,
         report_taxonomy_delnodes_dmp = report_taxonomy_delnodes_dmp,
+        sample_name = sample_name,
+        ncbi_index_date = ncbi_index_date,
         report_taxonomy_date = report_taxonomy_date
     }
     call stage4.czid_experimental as experimental {

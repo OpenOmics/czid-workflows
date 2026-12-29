@@ -58,6 +58,7 @@ Required columns must contain a value for every sample. Optional columns may be 
 | `seq_fastq_R1` | Yes | Absolute FASTQ file path, or a path relative to `--fastq-dir` |
 | `seq_fastq_R2` | For paired-end Illumina | R2 FASTQ file path, using the same path rules as R1. Leave blank for single-end reads or ONT |
 | `host_genome` | No | Defaults to `human` when blank or omitted. Other options being added are `mosquito`, `bat`, and `macaca_fascicularis` |
+| `guppy_basecaller_setting` | No | Basecalling model used to generate the ONT FASTQ files. Defaults to `super` when blank or omitted. Accepts `fast`, `hac`, or `super`. Applies only to ONT samples. |
 
 
 Alternatively, if all fastq files are in a shared directory, `seq_fastq_R1` and `seq_fastq_R2` can use filenames relative to the shared FASTQ directory which is passed with `--fastq-dir`. See the 2nd example in next section:
@@ -110,15 +111,22 @@ Each sample's directory under `--output-dir` contains `submit.sbatch` with the m
 
 #### Main pipeline outputs
 
-| Output | Short-read mNGS | Long-read mNGS |
-| --- | --- | --- |
-| Taxon report | `short_read_report.csv`: NT/NR counts, reads per million (RPM), alignment metrics, and contig metrics | `long_read_report.csv`: NT/NR counts, bases per million (BPM), alignment metrics, and contig metrics |
 
-For data provenance with 2026-11-01 taxonomy annotation, the workflows additionally output metadata containing taxid resolution differences if present.
-| Output | Purpose |
+Both short- and long-read workflows generate these reports:
+
+| Output | Filename | Description |
+| --- | --- | --- |
+| Taxon report | `<sample>_taxon_report.csv` | Summarizes the taxa identified in the sample, with one row per species or genus, including abundance (RPM or BPM), contig counts, and alignment percent identity. |
+| Contig summary | `<sample>_contig_summary.csv` | Summarizes individual assembled contigs and their taxonomic assignments, including supporting read counts, reference accession IDs, and alignment percent identity. |
+
+
+For data provenance with the 2026-11-01 taxonomy annotation, the workflows additionally generate taxonomy audit files and report metadata:
+
+| Filename | Purpose |
 | --- | --- |
-| `<report>.csv.taxonomy.csv` | Per-row audit of original and resolved taxids, resolution status, and rank/genus changes. |
-| `<report>.csv.taxonomy.json` | Annotation method, TaxonKit version, and reference taxonomy date |
+| `<sample>_taxon_taxonomy_audit.csv` | Records how each taxon ID was resolved against the taxonomy reference, including changes to its ID, rank, or genus. |
+| `<sample>_contig_taxonomy_audit.csv` | Records how each contig's NT/NR taxon IDs were resolved against the taxonomy reference. |
+| `<sample>_report_metadata.json` | TaxonKit version and reference dates |
 
 
 ### System Requirements 

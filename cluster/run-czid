@@ -76,14 +76,17 @@ def load_samplesheet(path):
             row[column] = row[column].upper()
             if row[column] not in allowed:
                 raise ValueError(f"Row {row_number}: {column} must be one of: {', '.join(allowed)}")
-        host_genome = optional_value(row, "host_genome", DEFAULT_HOST_GENOME)
+        host_genome = optional_value(row, "host_genome", DEFAULT_HOST_GENOME).lower()
         read_type = {"ILLUMINA": "short_read", "ONT": "long_read"}[row["seq_platform"]]
         templates = HOST_REFERENCE_TEMPLATES[read_type]
         if host_genome not in templates:
-            raise ValueError(
-                f"Sample {row['sample_name']}: unsupported host_genome '{host_genome}'. Expected one of: {', '.join(templates)}"
-            )
+            raise ValueError(f"Row {row_number}: host_genome must be one of: {', '.join(templates)}")
         row["host_genome"] = host_genome
+        if row["seq_platform"] == "ONT":
+            basecaller = optional_value(row, "guppy_basecaller_setting", "super").lower()
+            if basecaller not in ("fast", "hac", "super"):
+                raise ValueError(f"Row {row_number}: guppy_basecaller_setting must be one of: fast, hac, super")
+            row["guppy_basecaller_setting"] = basecaller
     return rows
 
 
@@ -146,6 +149,7 @@ def build_command(row, output_dir):
         inputs = [
             f"input_fastq={r1}",
             f"library_type={nucleotide_type}",
+            f"guppy_basecaller_setting={row['guppy_basecaller_setting']}",
             *host_reference_inputs
         ]
 
@@ -155,6 +159,7 @@ def build_command(row, output_dir):
     cmd = [
         "miniwdl", "run", workflow,
         f"docker_image_id=czid-{workflow_name}",
+        f"sample_name={sample_name}",
         *inputs,
         "-i", cfg,
         "--cfg", MINIWDL_CFG,
